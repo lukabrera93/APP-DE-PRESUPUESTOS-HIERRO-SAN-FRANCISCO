@@ -21,6 +21,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ theme, onChangeTheme }) => {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('popup-closed-by-user')) {
         setError('Cerraste la ventana antes de completar el ingreso.');
+      } else if (msg.includes('unauthorized-domain')) {
+        setError(
+          `El dominio "${window.location.hostname}" aún no está autorizado en Firebase. Agregalo en Firebase Console → Authentication → Settings → Authorized domains.`
+        );
       } else {
         setError('No pudimos iniciar sesión con Google. Intentá nuevamente.');
       }
