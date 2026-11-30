@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Presupuestos</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#1b1f24;--mut:#68707a;--ac:#1f6feb;--acx:#fff;--bd:#d6dbe1;--bad:#c62828;--ok:#1a7f37;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--card:#1c2027;--tx:#e8ebef;--mut:#9aa3ad;--ac:#4c8dff;--acx:#0b0d10;--bd:#333a44;--bad:#ff6b6b;--ok:#56d364}}
+:root[data-theme="dark"]{--bg:#12151a;--card:#1c2027;--tx:#e8ebef;--mut:#9aa3ad;--ac:#4c8dff;--acx:#0b0d10;--bd:#333a44;--bad:#ff6b6b;--ok:#56d364}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;display:flex;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{flex:1;padding:12px 4px;border:0;background:none;color:var(--mut);font:600 13px inherit;border-bottom:3px solid transparent}
+nav button.on{color:var(--ac);border-color:var(--ac)}
+main{max-width:720px;margin:0 auto;padding:12px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:12px;color:var(--mut);margin:6px 0 2px}
+input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.g{display:grid;gap:8px;grid-template-columns:1fr 1fr}.g .f{grid-column:1/-1}
+button.b,label.b{display:inline-block;padding:11px 14px;border:0;border-radius:8px;background:var(--ac);color:var(--acx);font:600 14px inherit;margin-top:8px;text-align:center;cursor:pointer}
+button.s,label.s{background:var(--bd);color:var(--tx)}
+button.x{background:none;border:0;color:var(--bad);font-size:18px;padding:6px}
+.item{border-top:1px solid var(--bd);padding:8px 0}.item:first-child{border:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mut{color:var(--mut);font-size:13px}.tot{font-size:18px;font-weight:700}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;padding:10px 14px;border-radius:10px;display:none;z-index:20;text-align:center}
+.wrap{overflow-x:auto}
+#doc{width:620px;background:#fff;color:#111;padding:24px;font-family:system-ui,Arial,sans-serif}
+#doc h1{font-size:22px;margin:0 0 4px}#doc table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+#doc th{background:#eef1f5;text-align:left}#doc th,#doc td{padding:7px;border-bottom:1px solid #d6dbe1}
+#doc .r{text-align:right}
+.warn{color:var(--bad)}
+button:disabled{opacity:.5}
+#sdoc{width:620px;background:#fff;color:#111;padding:24px;font-family:system-ui,Arial,sans-serif}#sdoc h1{font-size:22px;margin:0 0 4px}#sdoc table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}#sdoc th{background:#eef1f5;text-align:left}#sdoc th,#sdoc td{padding:7px;border-bottom:1px solid #d6dbe1}#sdoc .r{text-align:right}
+</style></head><body>
+<nav>
+<button data-tab="mat" class="on">Materiales</button><button data-tab="inv">Inventario</button><button data-tab="pre">Presupuesto</button><button data-tab="resp" id="tresp">Respaldo</button>
+</nav>
+<main>
+<section class="tab on" id="mat">
+<div class="card"><h2>Nuevo material</h2><div class="g">
+<div class="f"><label>Nombre</label><input id="mn"></div>
+<div><label>Precio</label><input id="mp" type="number" step="any" inputmode="decimal"></div>
+<div><label>% de venta (se suma al precio)</label><input id="mm" type="number" step="any" inputmode="decimal" value="0"></div>
+</div><button class="b" id="addm">Guardar material</button></div>
+<div class="card"><h2>Materiales registrados</h2><div id="ml"></div></div>
+</section>
+
+<section class="tab" id="inv">
+<div class="card"><h2>Cargar inventario</h2><div class="g">
+<div class="f"><label>Material</label><select id="is"></select></div>
+<div><label>Cantidad a sumar</label><input id="iq" type="number" step="any" inputmode="decimal"></div>
+<div><label>Nuevo precio (opcional)</label><input id="ip" type="number" step="any" inputmode="decimal"></div>
+</div><button class="b" id="addi">Cargar</button>
+<p class="mut">Si pones un precio nuevo, queda guardado como el último hasta que lo vuelvas a actualizar.</p></div>
+<div class="card"><h2>Existencias</h2><div id="il"></div>
+<div class="row" style="gap:8px"><button class="b" id="simg" style="flex:1">Informe en imagen</button><button class="b" id="spdf" style="flex:1">Informe en PDF</button></div></div>
+<h2>Vista previa del informe</h2><div class="wrap card"><div id="sdoc"></div></div>
+</section>
+
+<section class="tab" id="pre">
+<div class="card"><h2>Datos del presupuesto</h2><div class="g">
+<div class="f"><label>A nombre de</label><input id="dc"></div>
+<div><label>Elaborado por</label><input id="dm"></div>
+<div><label>Fecha</label><input id="dd" type="date"></div>
+</div></div>
+<div class="card"><h2>Agregar producto</h2><div class="g">
+<div class="f"><label>Material</label><select id="ps"></select></div>
+<div><label>Cantidad</label><input id="pq" type="number" step="any" inputmode="decimal" value="1"></div>
+<div style="align-self:end"><button class="b" id="addl" style="width:100%;margin:0">Agregar</button></div>
+</div></div>
+<div class="card"><h2>Detalle</h2><div id="ll"></div><div class="row" style="margin-top:10px"><span>Total</span><span class="tot" id="gt"></span></div></div>
+<div class="row" style="gap:8px"><button class="b" id="eimg" style="flex:1">Descargar imagen</button><button class="b" id="epdf" style="flex:1">Descargar PDF</button></div>
+<button class="b" id="conf" style="width:100%">Confirmar venta (descontar inventario)</button>
+<button class="b s" id="nuevo" style="width:100%">Nuevo presupuesto</button>
+<p class="mut" id="cs"></p>
+<h2 style="margin-top:16px">Vista previa</h2>
+<div class="wrap card"><div id="doc"></div></div>
+</section>
+
+<section class="tab" id="resp">
+<div class="card"><h2>Respaldo</h2>
+<p id="bs" class="mut"></p>
+<button class="b" id="bexp">Guardar copia de respaldo</button>
+<p class="mut">Genera un archivo con todos tus materiales, precios, existencias y el presupuesto actual. Guárdalo en Drive o envíatelo.</p></div>
+<div class="card"><h2>Restaurar</h2>
+<label class="b s" for="rf">Elegir archivo de respaldo</label><input type="file" id="rf" accept=".json,application/json" style="display:none">
+<p class="mut">Reemplaza los datos actuales por los del archivo. Úsalo para instalar la app en otro celular.</p></div>
+</section>
+</main>
+<div id="msg"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>'Gs. '+Math.round(+n||0).toLocaleString('es-PY',{maximumFractionDigits:0});
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+const KEY='presup_v1';
+let S={mats:[],doc:{client:'',maker:'',date:new Date().toISOString().slice(0,10),lines:[]},lastBackup:null};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let mt;const toast=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(mt);mt=setTimeout(()=>m.style.display='none',2800)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const unit=l=>Math.round(l.price*(1+l.margin/100));
+const total=()=>S.doc.lines.reduce((a,l)=>a+l.qty*unit(l),0);
+
+function opts(){const o=S.mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')||'<option value="">Sin materiales</option>';
+ ['is','ps'].forEach(i=>{const s=$(i),v=s.value;s.innerHTML=o;if(v)s.value=v})}
+function render(){
+ opts();
+ $('ml').innerHTML=S.mats.map(m=>`<div class="item"><div class="g"><div class="f"><input data-m="${m.id}" data-f="name" value="${esc(m.name)}"></div>
+ <div><label>Precio</label><input data-m="${m.id}" data-f="price" type="number" step="any" value="${m.price}"></div>
+ <div><label>% de venta</label><input data-m="${m.id}" data-f="margin" type="number" step="any" value="${m.margin}"></div></div>
+ <div class="row"><span class="mut">Venta: ${fmt(Math.round(m.price*(1+m.margin/100)))}</span><button class="x" data-delm="${m.id}" title="Eliminar">✕</button></div></div>`).join('')||'<p class="mut">Aún no hay materiales.</p>';
+ $('il').innerHTML=S.mats.map(m=>`<div class="item row"><span>${esc(m.name)}</span><span class="mut">Existencia: <b>${+(m.stock||0).toFixed(3)}</b> · ${fmt(m.price)}</span></div>`).join('')||'<p class="mut">Sin materiales.</p>';
+ const d=S.doc;$('dc').value=d.client;$('dm').value=d.maker;$('dd').value=d.date;
+ $('ll').innerHTML=d.lines.map((l,i)=>`<div class="item"><div class="row"><b>${esc(l.name)}</b><button class="x" data-dell="${i}">✕</button></div>
+ <div class="g" style="grid-template-columns:1fr 1fr 1fr"><div><label>Cant.</label><input data-l="${i}" data-f="qty" type="number" step="any" value="${l.qty}"></div>
+ <div><label>Precio</label><input data-l="${i}" data-f="price" type="number" step="any" value="${l.price}"></div>
+ <div><label>% venta</label><input data-l="${i}" data-f="margin" type="number" step="any" value="${l.margin}"></div></div>
+ <div class="row mut"><span>Total del producto</span><b style="color:var(--tx)">${fmt(l.qty*unit(l))}</b></div></div>`).join('')||'<p class="mut">Agrega productos al presupuesto.</p>';
+ $('gt').textContent=fmt(total());
+ $('cs').textContent=d.confirmed?'Venta confirmada: el inventario ya fue descontado. Para otro presupuesto usa Nuevo presupuesto.':'';
+ $('conf').disabled=!!d.confirmed||!d.lines.length;
+ const val=S.mats.reduce((a,m)=>a+(m.stock||0)*m.price,0);
+ $('sdoc').innerHTML=`<h1>Informe de stock</h1><div>Fecha: ${new Date().toLocaleDateString('es')}</div><table><tr><th>Material</th><th class="r">Existencia</th><th class="r">Precio</th><th class="r">Valor</th></tr>${S.mats.map(m=>`<tr><td>${esc(m.name)}</td><td class="r">${+(m.stock||0).toFixed(3)}</td><td class="r">${fmt(m.price)}</td><td class="r">${fmt((m.stock||0)*m.price)}</td></tr>`).join('')}<tr><td colspan="3" class="r"><b>VALOR TOTAL</b></td><td class="r"><b>${fmt(val)}</b></td></tr></table>`;
+ $('doc').innerHTML=`<h1>Presupuesto</h1><div>Cliente: <b>${esc(d.client||'—')}</b></div><div>Elaborado por: <b>${esc(d.maker||'—')}</b></div><div>Fecha: ${esc(d.date)}</div>
+ <table><tr><th>Producto</th><th class="r">Cant.</th><th class="r">P. unitario</th><th class="r">Total</th></tr>
+ ${d.lines.map(l=>`<tr><td>${esc(l.name)}</td><td class="r">${+l.qty}</td><td class="r">${fmt(unit(l))}</td><td class="r">${fmt(l.qty*unit(l))}</td></tr>`).join('')}
+ <tr><td colspan="3" class="r"><b>TOTAL</b></td><td class="r"><b>${fmt(total())}</b></td></tr></table>`;
+ const days=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/864e5):null,old=days===null||days>7;
+ $('bs').innerHTML=S.lastBackup?`Último respaldo: ${new Date(S.lastBackup).toLocaleDateString('es')}${old?' <span class="warn">(hace más de 7 días, conviene respaldar)</span>':''}`:'<span class="warn">Aún no has hecho ningún respaldo.</span>';
+ $('tresp').textContent=old?'Respaldo ●':'Respaldo';
+ save();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('on'));b.classList.add('on');$(b.dataset.tab).classList.add('on');scrollTo(0,0)});
+$('addm').onclick=()=>{const n=$('mn').value.trim();if(!n)return toast('Escribe el nombre');
+ S.mats.push({id:uid(),name:n,price:num($('mp').value),margin:num($('mm').value),stock:0});$('mn').value=$('mp').value='';$('mm').value=0;render();toast('Material guardado')};
+$('addi').onclick=()=>{const m=S.mats.find(x=>x.id===$('is').value);if(!m)return toast('Elige un material');
+ const q=num($('iq').value),p=$('ip').value;m.stock=(m.stock||0)+q;if(p!=='')m.price=num(p);$('iq').value=$('ip').value='';render();toast('Inventario actualizado')};
+$('addl').onclick=()=>{const m=S.mats.find(x=>x.id===$('ps').value);if(!m)return toast('Elige un material');
+ S.doc.lines.push({id:m.id,name:m.name,qty:num($('pq').value)||1,price:m.price,margin:m.margin});$('pq').value=1;render()};
+['dc','dm','dd'].forEach((id,i)=>$(id).oninput=e=>{S.doc[['client','maker','date'][i]]=e.target.value;render2()});
+function render2(){const a=document.activeElement;const id=a&&a.id;render();if(id){const e=$(id);if(e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}}}
+document.addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.m){const m=S.mats.find(x=>x.id===d.m);m[d.f]=d.f==='name'?e.target.value:num(e.target.value);render()}
+ if(d.l!==undefined){S.doc.lines[d.l][d.f]=num(e.target.value);render()}});
+document.addEventListener('click',e=>{const d=e.target.dataset;
+ if(d.delm){S.mats=S.mats.filter(x=>x.id!==d.delm);render()}
+ if(d.dell!==undefined){S.doc.lines.splice(d.dell,1);render()}});
+async function dl(name,data){
+ try{const d=window.claude&&await claude.use('downloads');if(!d)return toast('La descarga no está disponible aquí. Abre la app en el navegador.');
+  await d.save({filename:name,data});return true}
+ catch(e){toast(e&&e.code==='declined'?'Descarga cancelada':'No se pudo guardar: '+((e&&e.message)||'error'))}}
+const fname=()=>'Presupuesto_'+(S.doc.client||'sin-nombre').replace(/[^\w\-]+/g,'_');
+const snap=(id='doc')=>html2canvas($(id),{scale:2,backgroundColor:'#ffffff'});
+const sname=()=>'Informe_stock_'+new Date().toISOString().slice(0,10);
+const expImg=async(id,n)=>{try{const c=await snap(id);c.toBlob(b=>dl(n+'.png',b),'image/png')}catch(e){toast('No se pudo crear la imagen')}};
+$('eimg').onclick=()=>expImg('doc',fname());$('simg').onclick=()=>expImg('sdoc',sname());
+const expPdf=async(id,n)=>{try{const c=await snap(id),pdf=new window.jspdf.jsPDF('p','mm','a4'),pw=190,ph=277,sl=Math.floor(ph*c.width/pw);
+ for(let y=0,i=0;y<c.height;y+=sl,i++){const p=document.createElement('canvas');p.width=c.width;p.height=Math.min(sl,c.height-y);p.getContext('2d').drawImage(c,0,y,c.width,p.height,0,0,c.width,p.height);
+  if(i)pdf.addPage();pdf.addImage(p.toDataURL('image/jpeg',.95),'JPEG',10,10,pw,p.height*pw/c.width)}
+ dl(n+'.pdf',pdf.output('blob'))}catch(e){toast('No se pudo crear el PDF')}};
+$('epdf').onclick=()=>expPdf('doc',fname());$('spdf').onclick=()=>expPdf('sdoc',sname());
+$('conf').onclick=()=>{const d=S.doc;if(d.confirmed||!d.lines.length)return;const falta=[];
+ d.lines.forEach(l=>{const m=S.mats.find(x=>x.id===l.id)||S.mats.find(x=>x.name===l.name);if(!m)return;m.stock=(m.stock||0)-l.qty;if(m.stock<0)falta.push(m.name)});
+ d.confirmed=true;render();toast(falta.length?'Venta confirmada. Sin stock suficiente en: '+falta.join(', '):'Venta confirmada, inventario descontado')};
+$('nuevo').onclick=()=>{S.doc.lines=[];S.doc.client='';S.doc.confirmed=false;S.doc.date=new Date().toISOString().slice(0,10);render()};
+$('bexp').onclick=async()=>{const b=new Blob([JSON.stringify({app:'presupuestos',v:1,mats:S.mats,doc:S.doc})],{type:'application/json'});
+ if(await dl('respaldo_presupuestos_'+new Date().toISOString().slice(0,10)+'.json',b)){S.lastBackup=Date.now();render();toast('Respaldo guardado')}};
+$('rf').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const j=JSON.parse(r.result);if(!Array.isArray(j.mats))throw 0;S.mats=j.mats;S.doc=Object.assign(S.doc,j.doc||{});render();toast('Respaldo restaurado')}catch(x){toast('El archivo no es un respaldo válido')}};
+ r.readAsText(f);e.target.value=''};
+render();
+</script></body></html>

@@ -1,0 +1,6 @@
+{
+  "name": "Presupuestos",
+  "description": "Gestión de presupuestos, historial, materiales e inventario con sincronización en tiempo real entre móvil y computadora.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

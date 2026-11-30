@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'themePreference', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'defaultMaker', 'themePreference', 'lastBackupAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.themePreference in ['auto', 'light', 'dark']
+        && (!data.keys().hasAny(['displayName']) || (data.displayName is string && data.displayName.size() <= 100))
+        && (!data.keys().hasAny(['defaultMaker']) || (data.defaultMaker is string && data.defaultMaker.size() <= 100))
+        && (!data.keys().hasAny(['lastBackupAt']) || (data.lastBackupAt is number && data.lastBackupAt >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'price', 'margin', 'stock', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'price', 'margin', 'stock', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.price is number && data.price >= 0 && data.price <= 100000000000
+        && data.margin is number && data.margin >= -100 && data.margin <= 10000
+        && data.stock is number && data.stock >= -1000000000 && data.stock <= 1000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['ownerId', 'client', 'maker', 'date', 'status', 'totalAmount', 'lineCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'client', 'maker', 'date', 'status', 'totalAmount', 'lineCount', 'stockShortages', 'confirmedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.client is string && data.client.size() <= 120
+        && data.maker is string && data.maker.size() <= 120
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.status in ['draft', 'confirmed']
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000000000
+        && data.lineCount is number && data.lineCount >= 0 && data.lineCount <= 500
+        && (!data.keys().hasAny(['stockShortages']) || (
+          data.stockShortages is list &&
+          data.stockShortages.size() <= 50 &&
+          (data.stockShortages.size() == 0 || (data.stockShortages[0] is string && data.stockShortages[0].size() <= 120))
+        ))
+        && (!data.keys().hasAny(['confirmedAt']) || data.confirmedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudgetLine(data, budgetId) {
+      return data.keys().hasAll(['ownerId', 'budgetId', 'materialId', 'name', 'qty', 'price', 'margin', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'budgetId', 'materialId', 'name', 'qty', 'price', 'margin', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.budgetId is string && data.budgetId == budgetId && isValidId(data.budgetId)
+        && data.materialId is string && data.materialId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.qty is number && data.qty > 0 && data.qty <= 1000000000
+        && data.price is number && data.price >= 0 && data.price <= 100000000000
+        && data.margin is number && data.margin >= -100 && data.margin <= 10000
+        && data.order is number && data.order >= 0 && data.order <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultMaker', 'themePreference', 'lastBackupAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId) && isOwner(existing().ownerId);
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(materialId)
+        && isVerified()
+        && isValidMaterial(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(materialId)
+        && isOwner(existing().ownerId)
+        && isValidMaterial(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update material details (catalog)
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'price', 'margin', 'updatedAt']) ||
+          // Action: Load inventory or deduct sale stock
+          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'price', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
+        );
+      allow delete: if isValidId(materialId) && isOwner(existing().ownerId);
+    }
+
+    match /budgets/{budgetId} {
+      allow get: if isValidId(budgetId) && isOwner(existing().ownerId);
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(budgetId)
+        && isVerified()
+        && isValidBudget(incoming())
+        && incoming().status == 'draft'
+        && !incoming().keys().hasAny(['confirmedAt', 'stockShortages'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(budgetId)
+        && isOwner(existing().ownerId)
+        && existing().status == 'draft'
+        && isValidBudget(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit draft metadata or totals
+          (
+            incoming().status == 'draft' &&
+            !incoming().keys().hasAny(['confirmedAt', 'stockShortages']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['client', 'maker', 'date', 'totalAmount', 'lineCount', 'updatedAt'])
+          ) ||
+          // Action: Confirm sale (Terminal state lock)
+          (
+            incoming().status == 'confirmed' &&
+            incoming().lineCount > 0 &&
+            incoming().confirmedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'confirmedAt', 'stockShortages', 'totalAmount', 'lineCount', 'client', 'maker', 'date', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(budgetId)
+        && isOwner(existing().ownerId)
+        && existing().status == 'draft';
+
+      match /lines/{lineId} {
+        allow get: if isValidId(budgetId) && isValidId(lineId)
+          && isOwner(existing().ownerId)
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.ownerId == request.auth.uid;
+        allow list: if isVerified() && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(budgetId) && isValidId(lineId)
+          && isVerified()
+          && isValidBudgetLine(incoming(), budgetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/budgets/$(budgetId))
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.status == 'draft';
+        allow update: if isValidId(budgetId) && isValidId(lineId)
+          && isOwner(existing().ownerId)
+          && isValidBudgetLine(incoming(), budgetId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().budgetId == existing().budgetId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'qty', 'price', 'margin', 'order', 'updatedAt'])
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.status == 'draft';
+        allow delete: if isValidId(budgetId) && isValidId(lineId)
+          && isOwner(existing().ownerId)
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/budgets/$(budgetId)).data.status == 'draft';
+      }
+    }
+  }
+}
