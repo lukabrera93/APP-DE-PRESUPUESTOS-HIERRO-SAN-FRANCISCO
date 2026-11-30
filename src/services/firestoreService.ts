@@ -126,6 +126,10 @@ export async function ensureUserProfile(
       });
     }
   } catch (error) {
+    const msg = error instanceof Error ? error.message : '';
+    if (msg.includes('client is offline') || msg.includes('unavailable')) {
+      return;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

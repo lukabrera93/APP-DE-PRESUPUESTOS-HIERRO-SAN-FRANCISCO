@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Laptop, Moon, Smartphone, Sun } from 'lucide-react';
 import { signInWithGoogle } from '../firebase';
 import { ThemePreference } from '../types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthGateProps {
   theme: ThemePreference;
@@ -39,30 +40,33 @@ export const AuthGate: React.FC<AuthGateProps> = ({ theme, onChangeTheme }) => {
         <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0">
           Presupuestos
         </span>
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#131924] border border-slate-200 dark:border-[#232C3B]">
-          {(['auto', 'light', 'dark'] as ThemePreference[]).map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => onChangeTheme(opt)}
-              aria-label={
-                opt === 'auto'
-                  ? 'Tema automático'
-                  : opt === 'light'
-                  ? 'Tema claro'
-                  : 'Tema oscuro'
-              }
-              className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                theme === opt
-                  ? 'bg-white dark:bg-[#1E2736] text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              {opt === 'auto' && <span className="text-[11px]">Auto</span>}
-              {opt === 'light' && <Sun className="w-3.5 h-3.5" />}
-              {opt === 'dark' && <Moon className="w-3.5 h-3.5" />}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <PWAInstallButton variant="compact" />
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-[#131924] border border-slate-200 dark:border-[#232C3B]">
+            {(['auto', 'light', 'dark'] as ThemePreference[]).map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => onChangeTheme(opt)}
+                aria-label={
+                  opt === 'auto'
+                    ? 'Tema automático'
+                    : opt === 'light'
+                    ? 'Tema claro'
+                    : 'Tema oscuro'
+                }
+                className={`min-h-[36px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  theme === opt
+                    ? 'bg-white dark:bg-[#1E2736] text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {opt === 'auto' && <span className="text-[11px]">Auto</span>}
+                {opt === 'light' && <Sun className="w-3.5 h-3.5" />}
+                {opt === 'dark' && <Moon className="w-3.5 h-3.5" />}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 

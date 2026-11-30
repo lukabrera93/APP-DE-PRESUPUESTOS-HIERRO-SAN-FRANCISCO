@@ -25,6 +25,7 @@ import {
   UserProfile,
 } from '../types';
 import { downloadJsonFile, todayISO } from '../utils/format';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface BackupSettingsViewProps {
   user: User;
@@ -200,6 +201,19 @@ export const BackupSettingsView: React.FC<BackupSettingsViewProps> = ({
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Iniciando sesión con esta misma cuenta de Google en tu teléfono y computadora, los materiales, el inventario y el historial se mantienen sincronizados en tiempo real.
           </p>
+        </section>
+
+        <section className="rounded-2xl bg-white dark:bg-[#131924] border border-slate-200 dark:border-[#232C3B] p-4 sm:p-5 space-y-3.5">
+          <div className="space-y-1">
+            <h2 className="font-display text-base font-semibold">Instalar aplicación y modo sin conexión</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Instalá Presupuestos en tu PC o celular para abrirla como aplicación y seguir trabajando sin internet. Al recuperar la señal, tus cambios se sincronizan automáticamente.
+            </p>
+          </div>
+          <PWAInstallButton
+            variant="card"
+            onInstalled={() => onToast('Aplicación instalada correctamente')}
+          />
         </section>
       </div>
 

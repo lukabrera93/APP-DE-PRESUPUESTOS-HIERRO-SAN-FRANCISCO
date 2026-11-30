@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   Boxes,
+  CheckCircle2,
   FilePlus2,
   HardDrive,
   History,
@@ -9,6 +10,7 @@ import {
   Package,
   ReceiptText,
   Sun,
+  WifiOff,
 } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
 import { BackupSettingsView } from './components/BackupSettingsView';
@@ -16,7 +18,9 @@ import { BudgetEditorView } from './components/BudgetEditorView';
 import { HistoryView } from './components/HistoryView';
 import { InventoryView } from './components/InventoryView';
 import { MaterialsView } from './components/MaterialsView';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { auth } from './firebase';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
   createDraftBudget,
   ensureUserProfile,
@@ -67,6 +71,7 @@ export default function App() {
   const [activeBudgetId, setActiveBudgetId] = useState<string | null>(null);
   const [activeLines, setActiveLines] = useState<BudgetLine[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const { isOnline, justReconnected } = useOnlineStatus();
 
   const toastTimerRef = useRef<number | null>(null);
   const autoCreatingDraftRef = useRef(false);
@@ -292,6 +297,10 @@ export default function App() {
         </div>
 
         <div className="pt-4 border-t border-slate-200 dark:border-[#232C3B] space-y-3">
+          <PWAInstallButton
+            variant="sidebar"
+            onInstalled={() => showToast('Aplicación instalada')}
+          />
           <div className="flex items-center justify-between px-2">
             <span className="text-xs text-slate-500 dark:text-slate-400">Tema</span>
             <button
@@ -325,25 +334,31 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile Compact Top Bar (52px) */}
-        <header className="lg:hidden sticky top-0 z-30 h-13 pt-safe bg-white/90 dark:bg-[#131924]/90 backdrop-blur-md border-b border-slate-200 dark:border-[#232C3B] px-4 flex items-center justify-between gap-3">
+        <header className="lg:hidden sticky top-0 z-30 h-13 pt-safe bg-white/90 dark:bg-[#131924]/90 backdrop-blur-md border-b border-slate-200 dark:border-[#232C3B] px-3 flex items-center justify-between gap-2">
           <span className="font-display text-base font-bold tracking-tight whitespace-nowrap shrink-0">
             Presupuestos
           </span>
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
             {activeNavItem.label}
           </span>
-          <button
-            type="button"
-            onClick={cycleTheme}
-            aria-label={`Cambiar tema (actual: ${theme})`}
-            className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1B2230] cursor-pointer"
-          >
-            {theme === 'light' ? (
-              <Sun className="w-4 h-4" />
-            ) : (
-              <Moon className="w-4 h-4" />
-            )}
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <PWAInstallButton
+              variant="compact"
+              onInstalled={() => showToast('Aplicación instalada')}
+            />
+            <button
+              type="button"
+              onClick={cycleTheme}
+              aria-label={`Cambiar tema (actual: ${theme})`}
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1B2230] cursor-pointer"
+            >
+              {theme === 'light' ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+          </div>
         </header>
 
         {/* Desktop Top Bar */}
@@ -360,6 +375,28 @@ export default function App() {
             <span>Nuevo presupuesto</span>
           </button>
         </header>
+
+        {/* Offline / Reconnected Sync Banner */}
+        {!isOnline && (
+          <div
+            role="status"
+            className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 px-4 py-2 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-center gap-2 text-center"
+          >
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Sin conexión · Podés seguir cargando datos; se sincronizarán automáticamente al volver internet.
+            </span>
+          </div>
+        )}
+        {isOnline && justReconnected && (
+          <div
+            role="status"
+            className="bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800/60 px-4 py-2 text-xs font-medium text-emerald-900 dark:text-emerald-200 flex items-center justify-center gap-2 text-center"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Conexión restablecida · Cambios sincronizados en tiempo real.</span>
+          </div>
+        )}
 
         {/* View Container */}
         <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-5 pb-24 lg:pb-10">
