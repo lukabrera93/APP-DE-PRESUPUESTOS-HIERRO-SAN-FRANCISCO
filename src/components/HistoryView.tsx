@@ -20,7 +20,6 @@ import {
 } from '../services/firestoreService';
 import { Budget, BudgetLine } from '../types';
 import {
-  buildBudgetWhatsAppText,
   copyPngBlobToClipboard,
   downloadPngBlob,
   exportElementToPdf,
@@ -66,7 +65,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     blob: Blob;
     filenameBase: string;
     copied: boolean;
-    text: string;
   } | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
@@ -165,7 +163,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     try {
       const blob = await renderElementToPngBlob(previewRef.current);
       const fname = sanitizeBudgetFileName(budget.client);
-      const text = buildBudgetWhatsAppText(budget, selectedLines);
       const file = new File([blob], `${fname}.png`, { type: 'image/png' });
 
       if (
@@ -175,7 +172,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         typeof navigator.share === 'function'
       ) {
         try {
-          await navigator.share({ files: [file], title: fname, text });
+          await navigator.share({ files: [file] });
           return;
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') {
@@ -186,7 +183,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
       const copied = await copyPngBlobToClipboard(blob);
       downloadPngBlob(blob, fname);
-      setShareModal({ blob, filenameBase: fname, copied, text });
+      setShareModal({ blob, filenameBase: fname, copied });
       onToast(
         copied
           ? 'Imagen copiada y descargada para WhatsApp'
@@ -499,7 +496,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         blob={shareModal?.blob ?? null}
         filenameBase={shareModal?.filenameBase ?? 'Presupuesto'}
         copiedInitially={shareModal?.copied ?? false}
-        text={shareModal?.text ?? ''}
         onClose={() => setShareModal(null)}
         onToast={onToast}
       />

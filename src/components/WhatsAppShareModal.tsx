@@ -11,7 +11,6 @@ interface WhatsAppShareModalProps {
   blob: Blob | null;
   filenameBase: string;
   copiedInitially: boolean;
-  text: string;
   onClose: () => void;
   onToast: (msg: string) => void;
 }
@@ -21,7 +20,6 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
   blob,
   filenameBase,
   copiedInitially,
-  text,
   onClose,
   onToast,
 }) => {
@@ -47,7 +45,7 @@ export const WhatsAppShareModal: React.FC<WhatsAppShareModalProps> = ({
 
   if (!open || !blob) return null;
 
-  const waUrl = buildWhatsAppShareUrl(phone, text);
+  const waUrl = buildWhatsAppShareUrl(phone);
 
   const handleRecopy = async () => {
     const ok = await copyPngBlobToClipboard(blob);

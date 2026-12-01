@@ -20,7 +20,6 @@ import {
 } from '../services/firestoreService';
 import { Budget, BudgetLine, Material, SCHEMA_LIMITS } from '../types';
 import {
-  buildBudgetWhatsAppText,
   calcLinesTotal,
   calcLineTotal,
   calcUnitPrice,
@@ -181,7 +180,6 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
     blob: Blob;
     filenameBase: string;
     copied: boolean;
-    text: string;
   } | null>(null);
   const metaTimerRef = useRef<number | null>(null);
   const docRef = useRef<HTMLDivElement | null>(null);
@@ -318,10 +316,6 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
     try {
       const blob = await renderElementToPngBlob(docRef.current);
       const fname = sanitizeBudgetFileName(client);
-      const text = buildBudgetWhatsAppText(
-        { client, maker, date, status: activeBudget.status },
-        lines
-      );
       const file = new File([blob], `${fname}.png`, { type: 'image/png' });
 
       if (
@@ -331,7 +325,7 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
         typeof navigator.share === 'function'
       ) {
         try {
-          await navigator.share({ files: [file], title: fname, text });
+          await navigator.share({ files: [file] });
           return;
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') {
@@ -343,7 +337,7 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
 
       const copied = await copyPngBlobToClipboard(blob);
       downloadPngBlob(blob, fname);
-      setShareModal({ blob, filenameBase: fname, copied, text });
+      setShareModal({ blob, filenameBase: fname, copied });
       onToast(
         copied
           ? 'Imagen copiada y descargada para WhatsApp'
@@ -747,7 +741,6 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
         blob={shareModal?.blob ?? null}
         filenameBase={shareModal?.filenameBase ?? 'Presupuesto'}
         copiedInitially={shareModal?.copied ?? false}
-        text={shareModal?.text ?? ''}
         onClose={() => setShareModal(null)}
         onToast={onToast}
       />

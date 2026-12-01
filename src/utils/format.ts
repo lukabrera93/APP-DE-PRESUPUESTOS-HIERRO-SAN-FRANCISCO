@@ -167,28 +167,9 @@ export async function copyPngBlobToClipboard(blob: Blob): Promise<boolean> {
   }
 }
 
-export function buildBudgetWhatsAppText(
-  budget: { client: string; maker: string; date: string; status: string },
-  lines: Array<Pick<BudgetLine, 'qty' | 'price' | 'margin'>>
-): string {
-  const clientName = budget.client.trim() || 'Cliente';
-  const total = calcLinesTotal(lines);
-  const parts = [
-    `Presupuesto para ${clientName}`,
-    `Fecha: ${formatShortDate(budget.date)}`,
-    `Productos: ${lines.length}`,
-    `Total: ${formatGs(total)}`,
-  ];
-  if (budget.maker.trim()) {
-    parts.push(`Elaborado por: ${budget.maker.trim()}`);
-  }
-  return parts.join(' · ');
-}
-
-export function buildWhatsAppShareUrl(phoneInput: string, text: string): string {
+export function buildWhatsAppShareUrl(phoneInput: string): string {
   const digits = phoneInput.replace(/\D/g, '');
-  const encoded = encodeURIComponent(text);
-  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  return digits ? `https://wa.me/${digits}` : 'https://wa.me/';
 }
 
 
