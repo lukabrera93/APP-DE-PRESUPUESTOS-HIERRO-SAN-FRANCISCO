@@ -120,7 +120,11 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export async function exportElementToPng(element: HTMLElement, filenameBase: string): Promise<void> {
+export function downloadPngBlob(blob: Blob, filenameBase: string): void {
+  triggerBlobDownload(blob, `${filenameBase}.png`);
+}
+
+export async function renderElementToPngBlob(element: HTMLElement): Promise<Blob> {
   const canvas = await html2canvas(element, {
     scale: 2,
     backgroundColor: '#ffffff',
@@ -130,17 +134,63 @@ export async function exportElementToPng(element: HTMLElement, filenameBase: str
       clonedEl.classList.add('print-paper-export');
     },
   });
-  await new Promise<void>((resolve, reject) => {
+  return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {
         reject(new Error('No se pudo generar la imagen PNG.'));
         return;
       }
-      triggerBlobDownload(blob, `${filenameBase}.png`);
-      resolve();
+      resolve(blob);
     }, 'image/png');
   });
 }
+
+export async function exportElementToPng(element: HTMLElement, filenameBase: string): Promise<void> {
+  const blob = await renderElementToPngBlob(element);
+  downloadPngBlob(blob, filenameBase);
+}
+
+export async function copyPngBlobToClipboard(blob: Blob): Promise<boolean> {
+  try {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.clipboard ||
+      typeof navigator.clipboard.write !== 'function' ||
+      typeof ClipboardItem === 'undefined'
+    ) {
+      return false;
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function buildBudgetWhatsAppText(
+  budget: { client: string; maker: string; date: string; status: string },
+  lines: Array<Pick<BudgetLine, 'qty' | 'price' | 'margin'>>
+): string {
+  const clientName = budget.client.trim() || 'Cliente';
+  const total = calcLinesTotal(lines);
+  const parts = [
+    `Presupuesto para ${clientName}`,
+    `Fecha: ${formatShortDate(budget.date)}`,
+    `Productos: ${lines.length}`,
+    `Total: ${formatGs(total)}`,
+  ];
+  if (budget.maker.trim()) {
+    parts.push(`Elaborado por: ${budget.maker.trim()}`);
+  }
+  return parts.join(' · ');
+}
+
+export function buildWhatsAppShareUrl(phoneInput: string, text: string): string {
+  const digits = phoneInput.replace(/\D/g, '');
+  const encoded = encodeURIComponent(text);
+  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+}
+
 
 export async function exportElementToPdf(element: HTMLElement, filenameBase: string): Promise<void> {
   const canvas = await html2canvas(element, {

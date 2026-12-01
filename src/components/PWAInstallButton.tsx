@@ -8,10 +8,10 @@ interface PWAInstallButtonProps {
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
-  variant = 'compact',
+  variant = 'card',
   onInstalled,
 }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isInIframe, install } = usePWAInstall();
   const [guideOpen, setGuideOpen] = useState(false);
 
   const handleInstallClick = async () => {
@@ -35,41 +35,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     return null;
   }
 
-  // In compact header mode, only show button when install prompt is ready or on iOS
-  if (variant === 'compact' && !isInstallable && !isIOS) {
-    return null;
-  }
-
   const buttonLabel = isInstallable
-    ? variant === 'compact'
-      ? 'Instalar'
-      : 'Instalar aplicación'
+    ? 'Instalar aplicación'
     : isIOS
-    ? variant === 'compact'
-      ? 'Instalar'
-      : 'Instalar en iPhone / iPad'
-    : 'Cómo instalar en PC o celular';
+    ? 'Instalar en iPhone / iPad'
+    : 'Instalar en PC o celular';
 
-  const triggerButton =
-    variant === 'compact' ? (
-      <button
-        type="button"
-        onClick={() => void handleInstallClick()}
-        className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-2.5 py-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-      >
-        <Download className="w-3.5 h-3.5" />
-        <span>{buttonLabel}</span>
-      </button>
-    ) : variant === 'sidebar' ? (
-      <button
-        type="button"
-        onClick={() => void handleInstallClick()}
-        className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-slate-50 dark:bg-[#0E131C] hover:bg-slate-100 dark:hover:bg-[#1B2230] text-slate-800 dark:text-slate-100 text-xs font-semibold px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
-      >
-        <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-        <span>{buttonLabel}</span>
-      </button>
-    ) : (
+  return (
+    <>
       <button
         type="button"
         onClick={() => void handleInstallClick()}
@@ -78,11 +51,6 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <Download className="w-4 h-4" />
         <span>{buttonLabel}</span>
       </button>
-    );
-
-  return (
-    <>
-      {triggerButton}
 
       {guideOpen && (
         <div
@@ -106,6 +74,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {isInIframe && (
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-3 text-xs text-amber-900 dark:text-amber-200">
+                Estás viendo la app dentro de una vista previa embebida. Abrí el enlace directo de tu app (por ejemplo en GitHub Pages o en una pestaña nueva) para poder instalarla en tu escritorio o celular.
+              </div>
+            )}
 
             {isIOS ? (
               <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
@@ -134,26 +108,25 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             ) : (
               <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
                 <div className="flex items-start gap-3">
-                  <Smartphone className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-1" />
-                  <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">
-                      En Android (Chrome)
-                    </p>
-                    <p className="text-xs mt-0.5">
-                      Tocá el menú <strong>⋮</strong> arriba a la derecha y elegí{' '}
-                      <strong>Instalar aplicación</strong> o <strong>Agregar a la pantalla principal</strong>.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
                   <Laptop className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-1" />
                   <div>
                     <p className="font-semibold text-slate-900 dark:text-slate-100">
                       En computadora (Chrome / Edge)
                     </p>
-                    <p className="text-xs mt-0.5">
-                      Hacé clic en el ícono de instalación en la barra de direcciones (arriba a la derecha) o abrí el menú del navegador y elegí{' '}
-                      <strong>Instalar Presupuestos</strong>.
+                    <p className="text-xs mt-0.5 leading-relaxed">
+                      Hacé clic en el ícono de computadora/instalación en el extremo derecho de la barra de direcciones, o abrí el menú <strong>⋮ → Guardar y compartir → Instalar página como aplicación</strong>.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Smartphone className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-1" />
+                  <div>
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">
+                      En Android (Chrome)
+                    </p>
+                    <p className="text-xs mt-0.5 leading-relaxed">
+                      Tocá el menú <strong>⋮</strong> arriba a la derecha y elegí{' '}
+                      <strong>Instalar aplicación</strong> o <strong>Agregar a la pantalla principal</strong>.
                     </p>
                   </div>
                 </div>

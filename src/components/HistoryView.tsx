@@ -8,6 +8,7 @@ import {
   FileDown,
   FilePlus2,
   ImageDown,
+  MessageCircle,
   Search,
   Trash2,
   X,
@@ -19,14 +20,19 @@ import {
 } from '../services/firestoreService';
 import { Budget, BudgetLine } from '../types';
 import {
+  buildBudgetWhatsAppText,
+  copyPngBlobToClipboard,
+  downloadPngBlob,
   exportElementToPdf,
   exportElementToPng,
   formatGs,
   formatShortDate,
+  renderElementToPngBlob,
   sanitizeBudgetFileName,
 } from '../utils/format';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PrintableBudget } from './PrintableBudget';
+import { WhatsAppShareModal } from './WhatsAppShareModal';
 
 interface HistoryViewProps {
   uid: string;
@@ -55,7 +61,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [loadingLines, setLoadingLines] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Budget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [exporting, setExporting] = useState<'png' | 'pdf' | null>(null);
+  const [exporting, setExporting] = useState<'png' | 'whatsapp' | 'pdf' | null>(null);
+  const [shareModal, setShareModal] = useState<{
+    blob: Blob;
+    filenameBase: string;
+    copied: boolean;
+    text: string;
+  } | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
   const filteredBudgets = useMemo(() => {
@@ -147,6 +159,46 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     }
   };
 
+  const handleShareWhatsApp = async (budget: Budget) => {
+    if (!previewRef.current) return;
+    setExporting('whatsapp');
+    try {
+      const blob = await renderElementToPngBlob(previewRef.current);
+      const fname = sanitizeBudgetFileName(budget.client);
+      const text = buildBudgetWhatsAppText(budget, selectedLines);
+      const file = new File([blob], `${fname}.png`, { type: 'image/png' });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] }) &&
+        typeof navigator.share === 'function'
+      ) {
+        try {
+          await navigator.share({ files: [file], title: fname, text });
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return;
+          }
+        }
+      }
+
+      const copied = await copyPngBlobToClipboard(blob);
+      downloadPngBlob(blob, fname);
+      setShareModal({ blob, filenameBase: fname, copied, text });
+      onToast(
+        copied
+          ? 'Imagen copiada y descargada para WhatsApp'
+          : 'Imagen descargada para enviar por WhatsApp'
+      );
+    } catch {
+      onToast('No se pudo generar la imagen para WhatsApp');
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const handleExport = async (type: 'png' | 'pdf', budget: Budget) => {
     if (!previewRef.current) return;
     setExporting(type);
@@ -225,6 +277,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         >
           <ImageDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           <span>{exporting === 'png' ? 'Generando...' : 'Imagen'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={exporting !== null || loadingLines}
+          onClick={() => void handleShareWhatsApp(budget)}
+          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-xs font-semibold px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span>{exporting === 'whatsapp' ? 'Generando...' : 'WhatsApp'}</span>
         </button>
 
         <button
@@ -430,6 +492,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         busy={deleteBusy}
         onConfirm={() => void handleDeleteDraft()}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <WhatsAppShareModal
+        open={shareModal !== null}
+        blob={shareModal?.blob ?? null}
+        filenameBase={shareModal?.filenameBase ?? 'Presupuesto'}
+        copiedInitially={shareModal?.copied ?? false}
+        text={shareModal?.text ?? ''}
+        onClose={() => setShareModal(null)}
+        onToast={onToast}
       />
     </div>
   );

@@ -18,7 +18,6 @@ import { BudgetEditorView } from './components/BudgetEditorView';
 import { HistoryView } from './components/HistoryView';
 import { InventoryView } from './components/InventoryView';
 import { MaterialsView } from './components/MaterialsView';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { auth } from './firebase';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
@@ -297,10 +296,6 @@ export default function App() {
         </div>
 
         <div className="pt-4 border-t border-slate-200 dark:border-[#232C3B] space-y-3">
-          <PWAInstallButton
-            variant="sidebar"
-            onInstalled={() => showToast('Aplicación instalada')}
-          />
           <div className="flex items-center justify-between px-2">
             <span className="text-xs text-slate-500 dark:text-slate-400">Tema</span>
             <button
@@ -341,24 +336,18 @@ export default function App() {
           <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
             {activeNavItem.label}
           </span>
-          <div className="flex items-center gap-1 shrink-0">
-            <PWAInstallButton
-              variant="compact"
-              onInstalled={() => showToast('Aplicación instalada')}
-            />
-            <button
-              type="button"
-              onClick={cycleTheme}
-              aria-label={`Cambiar tema (actual: ${theme})`}
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1B2230] cursor-pointer"
-            >
-              {theme === 'light' ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label={`Cambiar tema (actual: ${theme})`}
+            className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1B2230] cursor-pointer"
+          >
+            {theme === 'light' ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
         </header>
 
         {/* Desktop Top Bar */}

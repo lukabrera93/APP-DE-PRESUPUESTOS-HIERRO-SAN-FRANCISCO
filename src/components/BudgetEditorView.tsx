@@ -6,6 +6,7 @@ import {
   FilePlus2,
   ImageDown,
   Lock,
+  MessageCircle,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -19,19 +20,24 @@ import {
 } from '../services/firestoreService';
 import { Budget, BudgetLine, Material, SCHEMA_LIMITS } from '../types';
 import {
+  buildBudgetWhatsAppText,
   calcLinesTotal,
   calcLineTotal,
   calcUnitPrice,
+  copyPngBlobToClipboard,
+  downloadPngBlob,
   exportElementToPdf,
   exportElementToPng,
   formatGs,
   formatQty,
+  renderElementToPngBlob,
   safeNum,
   sanitizeBudgetFileName,
   sanitizeNumericInput,
 } from '../utils/format';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PrintableBudget } from './PrintableBudget';
+import { WhatsAppShareModal } from './WhatsAppShareModal';
 
 interface BudgetEditorViewProps {
   uid: string;
@@ -170,7 +176,13 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
   const [addingLine, setAddingLine] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  const [exporting, setExporting] = useState<'png' | 'pdf' | null>(null);
+  const [exporting, setExporting] = useState<'png' | 'whatsapp' | 'pdf' | null>(null);
+  const [shareModal, setShareModal] = useState<{
+    blob: Blob;
+    filenameBase: string;
+    copied: boolean;
+    text: string;
+  } | null>(null);
   const metaTimerRef = useRef<number | null>(null);
   const docRef = useRef<HTMLDivElement | null>(null);
 
@@ -297,6 +309,50 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
       onToast('Copia creada como nuevo borrador');
     } catch {
       onToast('No se pudo duplicar el presupuesto');
+    }
+  };
+
+  const handleShareWhatsApp = async () => {
+    if (!docRef.current) return;
+    setExporting('whatsapp');
+    try {
+      const blob = await renderElementToPngBlob(docRef.current);
+      const fname = sanitizeBudgetFileName(client);
+      const text = buildBudgetWhatsAppText(
+        { client, maker, date, status: activeBudget.status },
+        lines
+      );
+      const file = new File([blob], `${fname}.png`, { type: 'image/png' });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] }) &&
+        typeof navigator.share === 'function'
+      ) {
+        try {
+          await navigator.share({ files: [file], title: fname, text });
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return;
+          }
+          // Fall through to clipboard + download + WhatsApp Web modal
+        }
+      }
+
+      const copied = await copyPngBlobToClipboard(blob);
+      downloadPngBlob(blob, fname);
+      setShareModal({ blob, filenameBase: fname, copied, text });
+      onToast(
+        copied
+          ? 'Imagen copiada y descargada para WhatsApp'
+          : 'Imagen descargada para enviar por WhatsApp'
+      );
+    } catch {
+      onToast('No se pudo generar la imagen para WhatsApp');
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -570,12 +626,12 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
 
           {/* Actions */}
           <section className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 disabled={exporting !== null}
                 onClick={() => void handleExport('png')}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] hover:bg-slate-50 dark:hover:bg-[#1A2231] text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] hover:bg-slate-50 dark:hover:bg-[#1A2231] text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <ImageDown className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>{exporting === 'png' ? 'Generando...' : 'Imagen'}</span>
@@ -584,8 +640,18 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
               <button
                 type="button"
                 disabled={exporting !== null}
+                onClick={() => void handleShareWhatsApp()}
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{exporting === 'whatsapp' ? 'Generando...' : 'WhatsApp'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={exporting !== null}
                 onClick={() => void handleExport('pdf')}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] hover:bg-slate-50 dark:hover:bg-[#1A2231] text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] hover:bg-slate-50 dark:hover:bg-[#1A2231] text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FileDown className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>{exporting === 'pdf' ? 'Generando...' : 'PDF'}</span>
@@ -634,24 +700,33 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
             lines={lines}
           />
 
-          <div className="grid grid-cols-2 gap-2 lg:hidden pt-1">
+          <div className="grid grid-cols-3 gap-2 lg:hidden pt-1">
             <button
               type="button"
               disabled={exporting !== null}
               onClick={() => void handleExport('png')}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] text-slate-800 dark:text-slate-100 text-xs font-semibold px-3 py-2 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] text-slate-800 dark:text-slate-100 text-xs font-semibold px-2 py-2 cursor-pointer whitespace-nowrap"
             >
-              <ImageDown className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>{exporting === 'png' ? 'Generando...' : 'Descargar imagen'}</span>
+              <ImageDown className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>{exporting === 'png' ? 'Generando...' : 'Imagen'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={exporting !== null}
+              onClick={() => void handleShareWhatsApp()}
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 text-xs font-semibold px-2 py-2 cursor-pointer whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{exporting === 'whatsapp' ? 'Generando...' : 'WhatsApp'}</span>
             </button>
             <button
               type="button"
               disabled={exporting !== null}
               onClick={() => void handleExport('pdf')}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] text-slate-800 dark:text-slate-100 text-xs font-semibold px-3 py-2 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#2A3446] bg-white dark:bg-[#131924] text-slate-800 dark:text-slate-100 text-xs font-semibold px-2 py-2 cursor-pointer whitespace-nowrap"
             >
-              <FileDown className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>{exporting === 'pdf' ? 'Generando...' : 'Descargar PDF'}</span>
+              <FileDown className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>{exporting === 'pdf' ? 'Generando...' : 'PDF'}</span>
             </button>
           </div>
         </div>
@@ -665,6 +740,16 @@ export const BudgetEditorView: React.FC<BudgetEditorViewProps> = ({
         busy={confirmBusy}
         onConfirm={() => void handleConfirmSale()}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <WhatsAppShareModal
+        open={shareModal !== null}
+        blob={shareModal?.blob ?? null}
+        filenameBase={shareModal?.filenameBase ?? 'Presupuesto'}
+        copiedInitially={shareModal?.copied ?? false}
+        text={shareModal?.text ?? ''}
+        onClose={() => setShareModal(null)}
+        onToast={onToast}
       />
     </div>
   );
